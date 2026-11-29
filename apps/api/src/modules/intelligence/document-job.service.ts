@@ -26,11 +26,12 @@ export async function enqueueDocumentAnalysis(input: {
   }
   const [contract, file] = await Promise.all([contractQuery, fileQuery]);
   if (!contract || !file) throw new HttpError(404, "Contract document not found for background processing.", "DOCUMENT_NOT_FOUND");
-  const [job] = await DocumentProcessingJob.create([{
+  const job = new DocumentProcessingJob({
     tenantId: oid(input.tenantId), contractId: contract._id, fileId: file._id,
     requestedBy: oid(input.userId), role: input.role, engine: "RULE_BASED",
     status: "QUEUED", attempts: 0, maxAttempts: 3, nextRunAt: new Date()
-  }], session ? { session } : {});
+  });
+  await job.save(session ? { session } : {});
   if (!job) throw new HttpError(500, "Document analysis job could not be queued.", "DOCUMENT_JOB_CREATE_FAILED");
   return job;
 }
