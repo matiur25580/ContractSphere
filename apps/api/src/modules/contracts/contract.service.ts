@@ -16,6 +16,7 @@ const tenantObjectId = (id: string) => new Types.ObjectId(id);
 const safeFilename = (name: string) => name.normalize("NFKC").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-120) || "document";
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// Validate linked vendor and owner against the same tenant before creating a contract record.
 export async function createContract(tenantId: string, userId: string, input: Record<string, any>) {
   const tenant = tenantObjectId(tenantId);
   const ownerId = input.ownerId ? tenantObjectId(input.ownerId) : tenantObjectId(userId);
@@ -53,18 +54,19 @@ export async function getContract(tenantId: string, contractId: string) {
 
 export async function updateContract(tenantId: string, userId: string, role: string, contractId: string, changes: Record<string, any>) {
   const tenant = tenantObjectId(tenantId);
+  const actor = tenantObjectId(userId);
   const existing = await Contract.findOne({ _id: contractId, tenantId: tenant, status: { $ne: "ARCHIVED" } }).select("ownerId").lean();
   if (!existing) throw new HttpError(404, "Contract not found or archived.", "CONTRACT_NOT_FOUND");
   if (role === "MEMBER" && existing.ownerId.toString() !== userId) {
     throw new HttpError(403, "Only the contract owner or an organization administrator can update this contract.", "FORBIDDEN");
   }
-  if (role === "MEMBER" && changes.ownerId && changes.ownerId.toString() !== userId) {
-    throw new HttpError(403, "Only an organization administrator can reassign contract ownership.", "FORBIDDEN");
+  if (role === "MEMBER" && changes.ownerId && !new Types.ObjectId(changes.ownerId).equals(actor)) {
+    throw new HttpError(403, "Members cannot reassign contract ownership.", "FORBIDDEN");
   }
   if (changes.ownerId && !await User.exists({ _id: changes.ownerId, tenantId: tenant, status: "active" })) throw new HttpError(400, "Contract owner must be an active member of this organization.", "INVALID_CONTRACT_OWNER");
   if (changes.vendorId && !await Vendor.exists({ _id: changes.vendorId, tenantId: tenant, status: "ACTIVE" })) throw new HttpError(400, "Linked vendor must be active and belong to this organization.", "INVALID_VENDOR");
   const updated = await Contract.findOneAndUpdate(
-    { _id: contractId, tenantId: tenant, status: { $ne: "ARCHIVED" }, ...(role === "MEMBER" ? { ownerId: tenantObjectId(userId) } : {}) },
+    { _id: contractId, tenantId: tenant, status: { $ne: "ARCHIVED" }, ...(role === "MEMBER" ? { ownerId: actor } : {}) },
     { $set: { ...changes, ...(changes.status === "ARCHIVED" ? { archivedAt: new Date() } : {}), updatedBy: tenantObjectId(userId) } },
     { new: true, runValidators: true }
   );
