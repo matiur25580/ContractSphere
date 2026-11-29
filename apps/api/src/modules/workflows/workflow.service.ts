@@ -15,7 +15,7 @@ export async function createWorkflowDefinition(tenantId: string, userId: string,
     return await WorkflowDefinition.create({
       tenantId: tenant,
       name: input.name,
-      description: input.description,
+      ...(input.description === undefined ? {} : { description: input.description }),
       stages: input.stages.map(stage => ({ ...stage, approverUserIds: stage.approverUserIds.map(oid) })),
       createdBy: oid(userId)
     });
