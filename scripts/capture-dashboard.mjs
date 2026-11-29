@@ -56,6 +56,19 @@ async function main() {
  const browser = await chromium.launch({ headless: true });
  try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 1 });
+  const browserErrors = [];
+  const analysisRequests = [];
+  page.on("pageerror", error => browserErrors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") browserErrors.push(message.text()); });
+  page.on("requestfailed", request => {
+   if (request.url().includes("/intelligence/analyze")) analysisRequests.push({ url:request.url(), failure:request.failure()?.errorText });
+  });
+  page.on("response", async response => {
+   if (!response.url().includes("/intelligence/analyze")) return;
+   let body = "";
+   try { body = (await response.text()).slice(0, 1200); } catch {}
+   analysisRequests.push({ url:response.url(), status:response.status(), body });
+  });
   await page.route("**/api/v1/**", async route => {
    const request = route.request();
    const url = new URL(request.url());
@@ -63,6 +76,7 @@ async function main() {
    let data = {};
    if (path === "/auth/refresh") data = { accessToken: "showcase-access-token", user: { id:userId,name:"Avery Morgan",email:"avery@example.test",role:"OWNER",organization:{id:"64a000000000000000000002",name:"Northstar Legal Operations",slug:"northstar-legal"} } };
    else if (path === "/contracts") data = { items:contracts,pagination:{page:1,limit:50,total:3,pages:1} };
+   else if (path === "/contracts/intelligence/jobs") data = { jobs:[], summary:{ queued:0, processing:0, succeeded:0, failed:0 } };
    else if (path === "/workflows/definitions") data = { definitions:[{_id:"654000000000000000000001",name:"Enterprise contract governance",stages:[{name:"Legal review",approvalMode:"ALL",approverUserIds:[userId]},{name:"Finance & risk",approvalMode:"ANY",approverUserIds:[userId]}]}] };
    else if (path === "/workflows/tasks/mine") data = { tasks:[{_id:"655000000000000000000001",definitionName:"Enterprise contract governance",currentStage:{name:"Legal review",approvalMode:"ALL",approverUserIds:[userId]},contract:{title:contracts[1].title,contractNumber:contracts[1].contractNumber,counterparty:contracts[1].counterparty}}] };
    else if (path === "/obligations") data = { items:obligations };
@@ -104,7 +118,13 @@ async function main() {
    throw new Error(`Contract review form did not become ready: ${JSON.stringify(diagnostics)}. ${error.message}`);
   });
   await page.locator(".intelligence-panel form button[type=submit]").click();
-  await page.waitForSelector(".intelligence-results");
+  const analysisOutcome = await Promise.race([
+   page.locator(".intelligence-results").waitFor({ state:"visible", timeout:15000 }).then(() => "results"),
+   page.locator(".global-message[role=alert]").waitFor({ state:"visible", timeout:15000 }).then(() => "alert")
+  ]).catch(() => "timeout");
+  const visibleError = await page.locator(".global-message[role=alert]").first().textContent().catch(() => "");
+  process.stdout.write(`Analysis diagnostics: outcome=${analysisOutcome}, requests=${JSON.stringify(analysisRequests)}, browserErrors=${JSON.stringify(browserErrors)}, visibleError=${JSON.stringify(visibleError)}\\n`);
+  if (analysisOutcome !== "results") throw new Error("Contract analysis did not render results; see request and browser diagnostics above.");
   const compareForm = page.locator(".comparison-workspace form");
   await compareForm.locator("textarea").nth(0).fill(source.replace("The supplier's liability under this agreement shall be unlimited.", "The supplier's aggregate liability shall not exceed fees paid in the preceding twelve months."));
   await compareForm.locator("textarea").nth(1).fill(source);
