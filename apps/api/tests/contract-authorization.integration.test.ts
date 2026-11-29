@@ -83,7 +83,7 @@ describe.skipIf(!uri)("contract mutation authorization — MongoDB integration",
 
   it("denies a member from modifying another member's contract", async () => {
     await expect(updateContract(tenantId.toString(), memberId.toString(), "MEMBER", otherContractId.toString(), { description: "Unauthorized change" }))
-      .rejects.toMatchObject({ statusCode: 403, code: "FORBIDDEN" });
+      .rejects.toMatchObject({ statusCode: 404, code: "CONTRACT_NOT_FOUND" });
     expect((await Contract.findById(otherContractId))?.description).toBeUndefined();
   });
 
