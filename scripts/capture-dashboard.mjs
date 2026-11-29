@@ -91,34 +91,33 @@ async function main() {
   });
   await page.goto(baseUrl, { waitUntil:"networkidle" });
   await page.waitForSelector(".workspace-heading", { timeout:30000 });
-  await page.locator(`.intelligence-panel select option[value="${id}"]`).waitFor({ state:"attached", timeout:30000 });
-  const contractSelect = page.locator(".intelligence-panel select").first();
+  const contractSelect = page.getByLabel("Contract", { exact:true });
+  await contractSelect.waitFor({ state:"visible", timeout:30000 });
   await contractSelect.selectOption(id);
-  await contractSelect.dispatchEvent("input");
-  await contractSelect.dispatchEvent("change");
+  await page.waitForFunction(expectedId => {
+   const select = document.querySelector(".intelligence-panel form select");
+   return select instanceof HTMLSelectElement && select.value === expectedId;
+  }, id, { timeout:10000 });
+
   const source = "This Master Services Agreement is entered into by the parties. The parties agree to confidentiality obligations and shall protect personal data. This agreement is governed by the laws of England. The supplier shall maintain insurance and indemnify the customer for all claims. This agreement will automatically renew for successive one-year terms. The supplier's liability under this agreement shall be unlimited. The parties agree to payment terms and termination rights.";
-  const sourceLabelInput = page.locator(".intelligence-panel form input").first();
-  await sourceLabelInput.fill("Enterprise services agreement — showcase fixture");
-  await sourceLabelInput.dispatchEvent("input");
-  await sourceLabelInput.dispatchEvent("change");
-  const sourceTextarea = page.locator(".intelligence-panel form textarea").first();
+  const sourceTextarea = page.getByLabel("Paste contract text", { exact:true });
   await sourceTextarea.fill(source);
-  await sourceTextarea.dispatchEvent("input");
-  await sourceTextarea.dispatchEvent("change");
-  // Submit the Vue form event directly after Playwright has filled the real
-  // controls. This exercises the production submit handler without mutating
-  // private component internals or depending on a disabled-state repaint.
-  await page.waitForTimeout(250);
-  const selectedContract = await page.locator(".intelligence-panel select").first().inputValue();
-  const sourceLength = await page.locator(".intelligence-panel form textarea").first().inputValue().then(value => value.trim().length);
-  const reactiveDebug = await page.evaluate(() => { const state = document.querySelector("#app")?.__vue_app__?._instance?.setupState; return { contractId: state?.intelligenceContractId, sourceLength: state?.intelligenceSource?.trim?.().length, sourceLabel: state?.intelligenceSourceLabel }; });
-  process.stdout.write(`Showcase fixture: contract=${selectedContract}, sourceLength=${sourceLength}, reactive=${JSON.stringify(reactiveDebug)}\\n`);
-  if (selectedContract !== id || sourceLength < 100 || reactiveDebug.contractId !== id || reactiveDebug.sourceLength < 100) {
-   throw new Error("Showcase form values were not synchronized before submission.");
-  }
-  await page.locator(".intelligence-panel form").first().evaluate(form => {
-   form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  await page.waitForFunction(expectedLength => {
+   const textarea = document.querySelector(".intelligence-panel form textarea");
+   const button = document.querySelector(".intelligence-panel form button[type=submit]");
+   return textarea instanceof HTMLTextAreaElement &&
+    textarea.value.trim().length === expectedLength &&
+    button instanceof HTMLButtonElement && !button.disabled;
+  }, source.trim().length, { timeout:15000 }).catch(async error => {
+   const diagnostics = await page.locator(".intelligence-panel form").evaluate(form => ({
+    controls: Array.from(form.querySelectorAll("select, textarea, button")).map(control => ({
+     tag:control.tagName, value:"value" in control ? control.value : undefined,
+     disabled:"disabled" in control ? control.disabled : undefined
+    }))
+   }));
+   throw new Error(`Contract review form did not become ready: ${JSON.stringify(diagnostics)}. ${error.message}`);
   });
+  await page.locator(".intelligence-panel form button[type=submit]").click();
   const analysisOutcome = await Promise.race([
    page.locator(".intelligence-results").waitFor({ state:"visible", timeout:15000 }).then(() => "results"),
    page.locator(".global-message[role=alert]").waitFor({ state:"visible", timeout:15000 }).then(() => "alert")
