@@ -147,7 +147,7 @@ describe.skipIf(!uri)("document upload completion — MongoDB integration", () =
   });
 
   it("rolls back file, contract, job and intent changes when queue persistence fails, then permits retry", async () => {
-    const createSpy = vi.spyOn(DocumentProcessingJob, "create").mockRejectedValueOnce(new Error("simulated queue write failure"));
+    const saveSpy = vi.spyOn(DocumentProcessingJob.prototype, "save").mockRejectedValueOnce(new Error("simulated queue write failure"));
     await expect(complete()).rejects.toThrow("simulated queue write failure");
     expect(await ContractFile.countDocuments({ contractId })).toBe(0);
     expect(await DocumentProcessingJob.countDocuments({ contractId })).toBe(0);
@@ -156,7 +156,7 @@ describe.skipIf(!uri)("document upload completion — MongoDB integration", () =
     expect(pendingIntent?.completedAt).toBeUndefined();
     expect(pendingIntent?.processingBy).toBeUndefined();
 
-    createSpy.mockRestore();
+    saveSpy.mockRestore();
     const retried = await complete();
     expect(retried.file.version).toBe(1);
     expect(await DocumentProcessingJob.countDocuments({ contractId })).toBe(1);

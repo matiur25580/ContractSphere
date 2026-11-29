@@ -55,7 +55,9 @@ export async function createTemplateRevision(tenantId: string, userId: string, t
  const latest = await ContractTemplate.findOne({ tenantId: oid(tenantId), $or: [{ _id: rootId }, { basedOnTemplateId: rootId }] }).sort({ version: -1 }).lean();
  const version = Math.max(source.version, latest?.version ?? 0) + 1;
  return ContractTemplate.create({
-  tenantId: oid(tenantId), name: source.name, description: source.description, contractType: source.contractType,
+  tenantId: oid(tenantId), name: source.name,
+  ...(source.description === undefined ? {} : { description: source.description }),
+  contractType: source.contractType,
   version, status: "DRAFT", fields: source.fields, sections: source.sections, createdBy: oid(userId), updatedBy: oid(userId), basedOnTemplateId: rootId
  });
 }

@@ -3,7 +3,27 @@ import { Schema, model, Types } from "mongoose";
 export const DOCUMENT_JOB_STATUSES = ["QUEUED", "PROCESSING", "SUCCEEDED", "FAILED"] as const;
 export type DocumentJobStatus = typeof DOCUMENT_JOB_STATUSES[number];
 
-const schema = new Schema({
+export interface DocumentProcessingJobDocument {
+  tenantId: Types.ObjectId;
+  contractId: Types.ObjectId;
+  fileId: Types.ObjectId;
+  requestedBy: Types.ObjectId;
+  role: "OWNER" | "ADMIN" | "MEMBER";
+  engine: "RULE_BASED" | "AI_COMPATIBLE";
+  status: DocumentJobStatus;
+  attempts: number;
+  maxAttempts: number;
+  nextRunAt: Date;
+  lockedAt?: Date;
+  lockedBy?: string;
+  reportId?: Types.ObjectId;
+  errorCode?: string;
+  errorMessage?: string;
+  startedAt?: Date;
+  completedAt?: Date;
+}
+
+const schema = new Schema<DocumentProcessingJobDocument>({
   tenantId: { type: Schema.Types.ObjectId, ref: "Tenant", required: true, index: true },
   contractId: { type: Schema.Types.ObjectId, ref: "Contract", required: true, index: true },
   fileId: { type: Schema.Types.ObjectId, ref: "ContractFile", required: true, index: true },
@@ -25,4 +45,4 @@ const schema = new Schema({
 schema.index({ status: 1, nextRunAt: 1, createdAt: 1 });
 schema.index({ tenantId: 1, contractId: 1, createdAt: -1 });
 schema.index({ tenantId: 1, fileId: 1 }, { unique: true });
-export const DocumentProcessingJob = model("DocumentProcessingJob", schema);
+export const DocumentProcessingJob = model<DocumentProcessingJobDocument>("DocumentProcessingJob", schema);
