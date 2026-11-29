@@ -1,4 +1,4 @@
-import pdfParse from "pdf-parse";
+import { PDFParse } from "pdf-parse";
 import { execFile } from "node:child_process";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -59,8 +59,17 @@ export async function extractDocumentText(buffer: Buffer, mimeType: string): Pro
   let text = "";
   try {
     if (mimeType === "application/pdf") {
-      const parsed = await pdfParse(buffer, { max: 50 });
-      text = parsed.text;
+      const parser = new PDFParse({ data: buffer });
+      try {
+        const info = await parser.getInfo();
+        const pageCount = Number.isFinite(info.total) && info.total > 0 ? Math.min(info.total, 50) : undefined;
+        const parsed = pageCount
+          ? await parser.getText({ partial: Array.from({ length: pageCount }, (_value, index) => index + 1) })
+          : await parser.getText();
+        text = parsed.text;
+      } finally {
+        await parser.destroy();
+      }
     } else if (mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
       const parsed = await mammoth.extractRawText({ buffer });
       text = parsed.value;
