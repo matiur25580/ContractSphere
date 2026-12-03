@@ -91,7 +91,7 @@ async function main() {
   });
   await page.goto(baseUrl, { waitUntil:"networkidle" });
   await page.waitForSelector(".workspace-heading", { timeout:30000 });
-  const contractSelect = page.getByLabel("Contract", { exact:true });
+  const contractSelect = page.locator(".intelligence-panel form select").first();
   await contractSelect.waitFor({ state:"visible", timeout:30000 });
   await contractSelect.selectOption(id);
   await page.waitForFunction(expectedId => {
