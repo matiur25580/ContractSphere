@@ -14,7 +14,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: dashboard-screenshots-main
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   capture:
