@@ -104,7 +104,7 @@ async function main() {
   await sourceTextarea.fill(source);
   await page.waitForFunction(expectedLength => {
    const textarea = document.querySelector(".intelligence-panel form textarea");
-   const button = document.querySelector(".intelligence-panel form button[type=submit]");
+   const button = document.querySelector(".intelligence-panel > form button[type=submit]");
    return textarea instanceof HTMLTextAreaElement &&
     textarea.value.trim().length === expectedLength &&
     button instanceof HTMLButtonElement && !button.disabled;
@@ -117,7 +117,7 @@ async function main() {
    }));
    throw new Error(`Contract review form did not become ready: ${JSON.stringify(diagnostics)}. ${error.message}`);
   });
-  await page.locator(".intelligence-panel form button[type=submit]").click();
+  await page.locator(".intelligence-panel > form button[type=submit]").click();
   const analysisOutcome = await Promise.race([
    page.locator(".intelligence-results").waitFor({ state:"visible", timeout:15000 }).then(() => "results"),
    page.locator(".global-message[role=alert]").waitFor({ state:"visible", timeout:15000 }).then(() => "alert")
