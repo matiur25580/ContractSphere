@@ -21,7 +21,7 @@
     "screenshots": "node scripts/capture-dashboard.mjs"
   },
   "devDependencies": {
-    "concurrently": "^10.0.7",
+    "concurrently": "^10.1.0",
     "typescript": "~6.0.3",
     "playwright": "^1.65.2"
   }
