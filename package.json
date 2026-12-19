@@ -23,6 +23,6 @@
   "devDependencies": {
     "concurrently": "^10.1.0",
     "typescript": "~6.0.3",
-    "playwright": "^1.65.2"
+    "playwright": "^1.66.0"
   }
 }
